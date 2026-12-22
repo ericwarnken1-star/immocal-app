@@ -17,7 +17,7 @@ class ImmoBridgeViewController: CAPBridgeViewController {
         let js = """
         (function(){
           document.documentElement.classList.add('immo-ios-app');
-          var css='a[href*="tarife"],a[href*="kuendigen"],a[href*="checkout.stripe"],a[href*="buy.stripe"],[data-kauf],.kauf,.abo-kaufen{display:none!important}';
+          var css='a[href*="tarife"],a[href*="kuendigen"],a[href*="checkout.stripe"],a[href*="buy.stripe"],a[href*="installieren"],#instBtn,#lnd-vgl,[data-kauf],.kauf,.abo-kaufen{display:none!important}';
           function addCss(){if(document.getElementById('immo-ios-css'))return;var s=document.createElement('style');s.id='immo-ios-css';s.textContent=css;(document.head||document.documentElement).appendChild(s);}
           addCss();document.addEventListener('DOMContentLoaded',addCss);
           if(/\\/(tarife|kuendigen)(\\.html)?$/.test(location.pathname)){
