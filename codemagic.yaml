@@ -1,5 +1,6 @@
 # iPhone-App in der Cloud bauen und zu App Store Connect (TestFlight) hochladen.
-# Einmalig in Codemagic: Team-Integration "App Store Connect" mit API-Schlüssel anlegen (Name: immocal_asc).
+# Einmalig in Codemagic: API-Schlüssel unter Team integrations > Developer Portal anlegen (Name: immocal_asc)
+# und ein Apple-Distribution-Zertifikat unter Code signing identities erzeugen.
 workflows:
   ios-release:
     name: ImmoCal iOS
@@ -20,10 +21,10 @@ workflows:
         script: npx cap sync ios
       - name: Signatur einrichten
         script: xcode-project use-profiles
-      - name: Build-Nummer erhöhen
+      - name: Build-Nummer setzen
         script: |
           cd ios/App
-          agvtool new-version -all $(($(app-store-connect get-latest-app-store-build-number "$APP_STORE_APPLE_ID") + 1))
+          agvtool new-version -all $((BUILD_NUMBER + 1))
       - name: IPA bauen
         script: xcode-project build-ipa --project ios/App/App.xcodeproj --scheme App
     artifacts:
