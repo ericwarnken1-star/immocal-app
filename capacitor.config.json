@@ -1,0 +1,12 @@
+{
+  "appId": "org.immocal.app",
+  "appName": "ImmoCal",
+  "webDir": "www",
+  "server": {
+    "url": "https://immocal.org",
+    "errorPath": "index.html",
+    "allowNavigation": ["immocal.org", "*.immocal.org", "*.supabase.co"]
+  },
+  "android": { "allowMixedContent": false },
+  "ios": { "contentInset": "always" }
+}
