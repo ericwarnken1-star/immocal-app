@@ -29,6 +29,14 @@
 		<key>UIApplicationSupportsMultipleScenes</key>
 		<false/>
 	</dict>
+	<key>NSCameraUsageDescription</key>
+	<string>ImmoCal braucht die Kamera, damit Sie Belege, Zählerstände und Dokumente fotografieren können.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>ImmoCal braucht Zugriff auf Ihre Fotos, damit Sie Bilder von Belegen und Dokumenten hochladen können.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>ImmoCal speichert auf Ihren Wunsch erstellte Dokumente und Bilder in Ihren Fotos.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>ImmoCal nutzt das Mikrofon nur, wenn Sie selbst ein Video oder eine Sprachnachricht aufnehmen.</string>
 	<key>UILaunchStoryboardName</key>
 	<string>LaunchScreen</string>
 	<key>UIRequiredDeviceCapabilities</key>
