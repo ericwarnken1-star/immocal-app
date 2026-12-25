@@ -8,5 +8,6 @@
     "allowNavigation": ["immocal.org", "*.immocal.org", "*.supabase.co"]
   },
   "android": { "allowMixedContent": false },
-  "ios": { "contentInset": "always" }
+  "ios": { "contentInset": "always" },
+  "plugins": { "PushNotifications": { "presentationOptions": ["banner", "list", "badge", "sound"] } }
 }
