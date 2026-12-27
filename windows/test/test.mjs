@@ -1,6 +1,6 @@
 // Prüft das installierte Programm auf echtem Windows: node test.mjs <ImmoCal-Setup.exe> <Bilderordner>
 import { chromium } from 'playwright-core';
-import { execFileSync, spawn } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync, appendFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { setTimeout as warte } from 'node:timers/promises';
@@ -17,9 +17,15 @@ const laeuft = () => Number(ps('@(Get-Process ImmoCal -ErrorAction SilentlyConti
 const bis = async (f, ms = 20000) => { const t = Date.now(); let r; while (Date.now() - t < ms) { r = await f(); if (r) return r; await warte(250); } return r; };
 const schliessen = () => ps('(Get-Process ImmoCal -ErrorAction SilentlyContinue | ForEach-Object { $_.CloseMainWindow() }) | Out-Null');
 
+// Der Testrechner arbeitet als Administrator, dort ignoriert WebView2 den Testanschluss.
+// Deshalb startet ImmoCal hier mit normalen Benutzerrechten, so wie bei Kunden.
+const START = join(process.env.TEMP, 'immocal-start.cmd');
+writeFileSync(START, `@set WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9333\r\n@start "" "${exe}"\r\n`);
+const normalStarten = () => execFileSync('runas', ['/trustlevel:0x20000', START], { stdio: 'inherit' });
+
 async function starten() {
-  spawn(exe, { env: { ...process.env, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: '--remote-debugging-port=9333' }, detached: true, stdio: 'ignore' }).unref();
-  const da = await bis(() => fetch('http://127.0.0.1:9333/json/version').then(r => r.ok, () => false), 60000);
+  normalStarten();
+  const da = await bis(() => fetch('http://127.0.0.1:9333/json/version').then(r => r.ok, () => false), 30000);
   if (!da) { console.log(ps('Get-CimInstance Win32_Process | Where-Object Name -match "ImmoCal|webview2" | Select-Object -First 4 -ExpandProperty CommandLine')); bild('start-fehlgeschlagen'); throw new Error('Programm antwortet nicht'); }
   const b = await chromium.connectOverCDP('http://127.0.0.1:9333');
   const ctx = b.contexts()[0];
@@ -79,7 +85,7 @@ await seite.goto('https://example.com/'); await warte(1500); bild('4-fremde-seit
 await seite.goto('https://immocal.org/'); await warte(2500);
 
 // Nur ein Programm gleichzeitig
-spawn(exe, { stdio: 'ignore' }); await warte(4000);
+normalStarten(); await warte(4000);
 ok('Zweiter Start öffnet kein zweites Programm', laeuft() === 1, String(laeuft()));
 
 // Schließen: warnt bei laufender Arbeit, sonst sofort
