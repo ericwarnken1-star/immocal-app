@@ -89,7 +89,7 @@ const browserVorher = Number(ps('@(Get-Process msedge,chrome,firefox -ErrorActio
 await klick(`window.open('https://example.com/','_blank')`);
 ok('Fremde Seite öffnet im Standardbrowser', await bis(() => Number(ps('@(Get-Process msedge,chrome,firefox -ErrorAction SilentlyContinue).Count')) > browserVorher));
 ok('Fremde Seite öffnet nicht im Programm', (await fenster()).length === 1);
-await warte(1500); ps('Stop-Process -Name msedge,chrome,firefox -Force -ErrorAction SilentlyContinue');
+await warte(1500); ps('Stop-Process -Name msedge,chrome,firefox -Force -ErrorAction SilentlyContinue; exit 0');
 
 // Download
 const [dl] = await Promise.all([seite.waitForEvent('download', { timeout: 15000 }).catch(() => null), klick(`{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['a;b'],{type:'text/csv'}));a.download='immocal-test.csv';document.body.append(a);a.click()}`)]);
