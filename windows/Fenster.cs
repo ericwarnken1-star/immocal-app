@@ -50,6 +50,12 @@ namespace ImmoCal
         }
 
         protected virtual void ZurueckZuImmoCal() => Close();
+
+        /// <summary>Nebenfenster zeigen nur Eigenes. Steuert die Seite dort später Fremdes an, übernimmt der Browser.</summary>
+        protected virtual bool GehoertNachDraussen(string adresse) =>
+            Adressen.Fremd(adresse) != null && !Adressen.FensterImProgramm(adresse);
+        protected virtual void NachDraussenGeschickt() { darfSchliessen = true; Close(); }
+
         protected virtual void Geladen(CoreWebView2NavigationCompletedEventArgs e) { }
 
         public async Task Vorbereiten(CoreWebView2Environment umgebung)
@@ -65,6 +71,13 @@ namespace ImmoCal
             c.DocumentTitleChanged += (s, e) => TitelSetzen();
             c.SourceChanged += (s, e) => TitelSetzen();
             c.WindowCloseRequested += (s, e) => { darfSchliessen = true; Close(); };
+            c.NavigationStarting += (s, e) =>
+            {
+                if (!GehoertNachDraussen(e.Uri)) return;
+                e.Cancel = true;
+                var ziel = e.Uri;
+                BeginInvoke((Action)(() => { Program.Extern(ziel); NachDraussenGeschickt(); }));
+            };
             c.NewWindowRequested += (s, e) => NeuesFenster(umgebung, e);
             c.LaunchingExternalUriScheme += (s, e) => { e.Cancel = true; var ziel = e.Uri; BeginInvoke((Action)(() => Program.Extern(ziel))); };
             c.ProcessFailed += (s, e) =>
@@ -149,7 +162,7 @@ namespace ImmoCal
             fragtGerade = true;
             try
             {
-                if (await ArbeitLaeuft() && MessageBox.Show(this, "ImmoCal ist noch nicht fertig, zum Beispiel wird gerade ein Dokument gelesen oder gespeichert.\n\nTrotzdem schließen?",
+                if (await ArbeitLaeuft() && MessageBox.Show(this, "In ImmoCal ist noch etwas offen: Entweder wird gerade gearbeitet, oder ein Formular ist noch nicht gespeichert.\n\nTrotzdem schließen?",
                         "ImmoCal schließen", MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
                 darfSchliessen = true;
                 if (!IsDisposed) Close();
@@ -215,6 +228,10 @@ namespace ImmoCal
         }
 
         protected override void ZurueckZuImmoCal() => Web.CoreWebView2.Navigate(Program.Start);
+
+        // Zahlung und Bankanmeldung laufen im Hauptfenster und kommen von selbst zurück
+        protected override bool GehoertNachDraussen(string adresse) => Adressen.WhatsApp(adresse);
+        protected override void NachDraussenGeschickt() { }
 
         protected override void Geladen(CoreWebView2NavigationCompletedEventArgs e)
         {

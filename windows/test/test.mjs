@@ -85,11 +85,17 @@ await seite.evaluate(() => window.__w.close()); await eins();
 await seite.goto('https://example.com/'); await warte(1500); bild('4-fremde-seite');
 await seite.goto('https://immocal.org/'); await warte(2500);
 
-const browserVorher = Number(ps('@(Get-Process msedge,chrome,firefox -ErrorAction SilentlyContinue).Count'));
-await klick(`window.open('https://example.com/','_blank')`);
-ok('Fremde Seite öffnet im Standardbrowser', await bis(() => Number(ps('@(Get-Process msedge,chrome,firefox -ErrorAction SilentlyContinue).Count')) > browserVorher));
-ok('Fremde Seite öffnet nicht im Programm', (await fenster()).length === 1);
-await warte(1500); ps('Stop-Process -Name msedge,chrome,firefox -Force -ErrorAction SilentlyContinue; exit 0');
+const imBrowser = async js => {
+  ps('Stop-Process -Name msedge,chrome,firefox -Force -ErrorAction SilentlyContinue; exit 0'); await warte(1000);
+  const zahl = () => Number(ps('@(Get-Process msedge,chrome,firefox -ErrorAction SilentlyContinue).Count')), vorher = zahl();
+  await klick(js);
+  const auf = await bis(() => zahl() > vorher), allein = await eins();
+  await warte(1000); ps('Stop-Process -Name msedge,chrome,firefox -Force -ErrorAction SilentlyContinue; exit 0');
+  return auf && allein && seite.url() === 'https://immocal.org/';
+};
+ok('Fremde Seite öffnet im Standardbrowser, nicht im Programm', await imBrowser(`window.open('https://example.com/','_blank')`));
+ok('Erst leeres Fenster, dann WhatsApp: landet im Browser, das leere Fenster geht zu', await imBrowser(`{const w=window.open('','_blank');setTimeout(()=>{w.opener=null;w.location='https://wa.me/491700000000?text=Test'},800)}`));
+ok('WhatsApp aus dem Hauptfenster landet im Browser', await imBrowser(`location.href='https://wa.me/491700000000?text=Test'`));
 
 // Download
 const [dl] = await Promise.all([seite.waitForEvent('download', { timeout: 15000 }).catch(() => null), klick(`{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['a;b'],{type:'text/csv'}));a.download='immocal-test.csv';document.body.append(a);a.click()}`)]);

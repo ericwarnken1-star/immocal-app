@@ -12,7 +12,7 @@
     <Product>ImmoCal</Product>
     <AssemblyTitle>ImmoCal</AssemblyTitle>
     <Company>ImmoCal</Company>
-    <Version>1.0.0</Version>
+    <Version>1.0.1</Version>
     <NeutralLanguage>de-DE</NeutralLanguage>
     <SatelliteResourceLanguages>de</SatelliteResourceLanguages>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>

@@ -20,7 +20,11 @@ namespace ImmoCal
         /// <summary>Nur harmlose Adressarten an Windows weitergeben, nie file: oder fremde Programme.</summary>
         public static bool DarfNachDraussen(string adresse) =>
             Uri.TryCreate(adresse, UriKind.Absolute, out var u) &&
-            (u.Scheme == "https" || u.Scheme == "http" || u.Scheme == "mailto" || u.Scheme == "tel" || u.Scheme == "sms");
+            (u.Scheme == "https" || u.Scheme == "http" || u.Scheme == "mailto" || u.Scheme == "tel" || u.Scheme == "sms" || u.Scheme == "whatsapp");
+
+        /// <summary>WhatsApp gehört immer in den Browser bzw. die WhatsApp-App, dort ist man angemeldet.</summary>
+        public static bool WhatsApp(string adresse) =>
+            Uri.TryCreate(adresse, UriKind.Absolute, out var u) && (u.Host == "wa.me" || u.Host == "whatsapp.com" || u.Host.EndsWith(".whatsapp.com"));
 
         /// <summary>Rechnername einer fremden Webseite, sonst null.</summary>
         public static string Fremd(string adresse) =>
