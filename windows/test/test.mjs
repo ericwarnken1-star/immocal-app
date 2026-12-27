@@ -12,7 +12,7 @@ const HOSTS = 'C:\\Windows\\System32\\drivers\\etc\\hosts';
 let fehler = 0;
 const ok = (name, gut, info = '') => { console.log(`${gut ? 'OK    ' : 'FEHLER'} ${name}${gut ? '' : '  ' + info}`); if (!gut) fehler++; };
 const ps = c => execFileSync('powershell', ['-NoProfile', '-Command', c], { encoding: 'utf8' }).trim();
-const bild = n => { try { execFileSync('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', 'bild.ps1', join(bilder, n + '.png')], { cwd: import.meta.dirname }); } catch (e) { console.log('Bild fehlt:', e.message); } };
+const bild = n => { try { console.log(execFileSync('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', 'bild.ps1', join(bilder, n)], { cwd: import.meta.dirname, encoding: 'utf8' }).trim()); } catch (e) { console.log('Bild fehlt:', e.message); } };
 const laeuft = () => Number(ps('@(Get-Process ImmoCal -ErrorAction SilentlyContinue).Count'));
 const bis = async (f, ms = 20000) => { const t = Date.now(); let r; while (Date.now() - t < ms) { r = await f(); if (r) return r; await warte(250); } return r; };
 const schliessen = () => ps('(Get-Process ImmoCal -ErrorAction SilentlyContinue | ForEach-Object { $_.CloseMainWindow() }) | Out-Null');
@@ -20,7 +20,7 @@ const schliessen = () => ps('(Get-Process ImmoCal -ErrorAction SilentlyContinue 
 async function starten() {
   spawn(exe, { env: { ...process.env, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: '--remote-debugging-port=9333' }, detached: true, stdio: 'ignore' }).unref();
   const da = await bis(() => fetch('http://127.0.0.1:9333/json/version').then(r => r.ok, () => false), 60000);
-  if (!da) { bild('start-fehlgeschlagen'); throw new Error('Programm antwortet nicht'); }
+  if (!da) { console.log(ps('Get-CimInstance Win32_Process | Where-Object Name -match "ImmoCal|webview2" | Select-Object -First 4 -ExpandProperty CommandLine')); bild('start-fehlgeschlagen'); throw new Error('Programm antwortet nicht'); }
   const b = await chromium.connectOverCDP('http://127.0.0.1:9333');
   const ctx = b.contexts()[0];
   return { b, ctx, seite: await bis(() => ctx.pages()[0]) };
