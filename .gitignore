@@ -5,3 +5,9 @@ android/local.properties
 android/app/build/
 android/build/
 android/.gradle/
+
+# Windows
+windows/ausgabe/
+windows/bin/
+windows/obj/
+windows/test/node_modules/
