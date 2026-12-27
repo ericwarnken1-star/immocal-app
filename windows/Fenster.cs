@@ -178,8 +178,11 @@ namespace ImmoCal
             base.OnShown(e);
             try
             {
-                var umgebung = await CoreWebView2Environment.CreateAsync(null, Path.Combine(Program.Ordner, "WebView2"),
-                    new CoreWebView2EnvironmentOptions { Language = "de" });
+                var optionen = new CoreWebView2EnvironmentOptions { Language = "de" };
+#if PRUEFBAU
+                optionen.AdditionalBrowserArguments = "--remote-debugging-port=9333"; // nur für test/test.mjs
+#endif
+                var umgebung = await CoreWebView2Environment.CreateAsync(null, Path.Combine(Program.Ordner, "WebView2"), optionen);
                 await Vorbereiten(umgebung);
                 Web.ZoomFactor = zoom;
                 Web.CoreWebView2.WebMessageReceived += (s, a) =>

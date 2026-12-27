@@ -12,8 +12,11 @@ jobs:
       - uses: actions/checkout@v4
       - run: sudo apt-get update -q && sudo apt-get install -y -q dotnet-sdk-8.0 nsis && /usr/bin/dotnet --version && makensis -VERSION
       - run: windows/bauen.sh
+      - run: dotnet build windows/ImmoCal.csproj -c Release -o windows/ausgabe/pruefbau -p:DefineConstants=PRUEFBAU --nologo
       - uses: actions/upload-artifact@v4
         with: { name: ImmoCal-Setup, path: windows/ausgabe/ImmoCal-Setup.exe }
+      - uses: actions/upload-artifact@v4
+        with: { name: pruefbau, path: windows/ausgabe/pruefbau/ImmoCal.exe }
   testen:
     needs: bauen
     runs-on: windows-latest
@@ -22,9 +25,11 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with: { name: ImmoCal-Setup, path: setup }
+      - uses: actions/download-artifact@v4
+        with: { name: pruefbau, path: pruefbau }
       - run: npm install --no-audit --no-fund
         working-directory: windows/test
-      - run: node test.mjs ../../setup/ImmoCal-Setup.exe ../../bilder
+      - run: node test.mjs ../../setup/ImmoCal-Setup.exe ../../pruefbau/ImmoCal.exe ../../bilder
         working-directory: windows/test
       - uses: actions/upload-artifact@v4
         if: always()

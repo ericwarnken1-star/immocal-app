@@ -1,11 +1,12 @@
-// Prüft das installierte Programm auf echtem Windows: node test.mjs <ImmoCal-Setup.exe> <Bilderordner>
+// Prüft das installierte Programm auf echtem Windows: node test.mjs <ImmoCal-Setup.exe> <Prüfbau.exe> <Bilderordner>
+// Der Prüfbau ist dasselbe Programm mit offenem Testanschluss. Ausgeliefert wird er nicht.
 import { chromium } from 'playwright-core';
-import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, writeFileSync, appendFileSync } from 'node:fs';
+import { execFileSync, spawn } from 'node:child_process';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync, appendFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { setTimeout as warte } from 'node:timers/promises';
 
-const setup = resolve(process.argv[2]), bilder = resolve(process.argv[3]);
+const setup = resolve(process.argv[2]), pruefbau = resolve(process.argv[3]), bilder = resolve(process.argv[4]);
 mkdirSync(bilder, { recursive: true });
 const L = process.env.LOCALAPPDATA, exe = join(L, 'Programs', 'ImmoCal', 'ImmoCal.exe');
 const HOSTS = 'C:\\Windows\\System32\\drivers\\etc\\hosts';
@@ -17,11 +18,7 @@ const laeuft = () => Number(ps('@(Get-Process ImmoCal -ErrorAction SilentlyConti
 const bis = async (f, ms = 20000) => { const t = Date.now(); let r; while (Date.now() - t < ms) { r = await f(); if (r) return r; await warte(250); } return r; };
 const schliessen = () => ps('(Get-Process ImmoCal -ErrorAction SilentlyContinue | ForEach-Object { $_.CloseMainWindow() }) | Out-Null');
 
-// Der Testrechner arbeitet als Administrator, dort ignoriert WebView2 den Testanschluss.
-// Deshalb startet ImmoCal hier mit normalen Benutzerrechten, so wie bei Kunden.
-const START = join(process.env.TEMP, 'immocal-start.cmd');
-writeFileSync(START, `@set WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9333\r\n@start "" "${exe}"\r\n`);
-const normalStarten = () => execFileSync('runas', ['/trustlevel:0x20000', START], { stdio: 'inherit' });
+const normalStarten = () => spawn(exe, { detached: true, stdio: 'ignore' }).unref();
 
 async function starten() {
   normalStarten();
@@ -39,12 +36,21 @@ ok('Startmenü-Eintrag', existsSync(join(process.env.APPDATA, 'Microsoft/Windows
 const REG = 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\ImmoCal';
 ok('Steht unter „Installierte Apps“', ps(`(Get-ItemProperty '${REG}').DisplayName`) === 'ImmoCal');
 
+// Das ausgelieferte Programm selbst: starten, ansehen, schließen
+normalStarten(); await warte(12000);
+bild('1-ausgeliefert');
+ok('Ausgeliefertes Programm läuft', laeuft() === 1);
+schliessen();
+ok('Ausgeliefertes Programm schließt sauber', await bis(() => laeuft() === 0, 10000));
+execFileSync('cmd', ['/c', 'rmdir', '/s', '/q', join(L, 'ImmoCal')]);
+copyFileSync(pruefbau, exe);
+
 // Ohne Internet beim allerersten Start
 const hosts = readFileSync(HOSTS, 'utf8');
 writeFileSync(HOSTS, hosts + '\r\n127.0.0.1 immocal.org\r\n'); ps('ipconfig /flushdns');
 let { b, ctx, seite } = await starten();
 ok('Ohne Verbindung erscheint die Hinweisseite', await bis(async () => /nicht erreichbar/.test(await seite.textContent('h1').catch(() => ''))));
-bild('1-ohne-internet');
+bild('1b-ohne-internet');
 writeFileSync(HOSTS, hosts); ps('ipconfig /flushdns');
 await warte(1500);
 await bis(async () => { await seite.click('#neu', { timeout: 1000 }).catch(() => {}); await warte(1500); return seite.url() === 'https://immocal.org/'; }, 60000);
