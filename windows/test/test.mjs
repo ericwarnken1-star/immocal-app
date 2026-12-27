@@ -65,30 +65,35 @@ ok('Deutsche Sprache', /^de/.test(await seite.evaluate(() => navigator.language)
 
 // Neue Fenster (echter Klick, wie im Programm)
 const klick = async js => { await seite.evaluate(js => { document.getElementById('tst')?.remove(); const k = document.createElement('button'); k.id = 'tst'; k.style.cssText = 'position:fixed;inset:0;z-index:2147483647'; k.onclick = () => { k.remove(); (0, eval)(js); }; (document.querySelector('dialog[open]') || document.body).append(k); }, js); await seite.click('#tst'); };
-const neues = async js => { const alt = new Set(ctx.pages()); await klick(js); return bis(() => ctx.pages().find(p => !alt.has(p)), 10000); };
-let p = await neues(`{const w=window.open('','_blank');w.document.write('<title>Druck</title><p id=x>Kündigung</p>');w.document.close();window.__w=w}`);
-ok('Leeres Fenster lässt sich füllen (Drucken)', p && await bis(async () => (await p.textContent('#x').catch(() => '')) === 'Kündigung'));
-bild('3-zweites-fenster');
+// Neue Fenster sind eigene WebViews; die laufende Verbindung sieht sie nicht, die Liste am Testanschluss schon.
+const fenster = async () => (await (await fetch('http://127.0.0.1:9333/json/list')).json()).filter(x => x.type === 'page');
+const neues = async (js, passt) => { const alt = new Set((await fenster()).map(x => x.id)); await klick(js); return bis(async () => (await fenster()).find(x => !alt.has(x.id) && passt(x)), 10000); };
+const eins = () => bis(async () => (await fenster()).length === 1, 10000);
+let p = await neues(`{const w=window.open('','_blank');w.document.write('<title>Druck</title><p id=x>Kündigung</p>');w.document.close();window.__w=w}`, x => x.title === 'Druck');
+ok('Leeres Fenster lässt sich füllen (Drucken)', !!p);
+await warte(800); bild('3-zweites-fenster');
 await seite.evaluate(() => window.__w.close());
-ok('Seite kann ihr Fenster wieder schließen', await bis(() => ctx.pages().length === 1));
-p = await neues(`{const w=window.open('','_blank');setTimeout(()=>{w.location.href=URL.createObjectURL(new Blob(['Dokument'],{type:'text/plain'}))},300);window.__w=w}`);
-ok('Dokument öffnet im eigenen Fenster', p && await bis(() => p.url().startsWith('blob:https://immocal.org/')), p?.url());
-await seite.evaluate(() => window.__w.close()); await bis(() => ctx.pages().length === 1);
-p = await neues(`window.open('hilfe.html','_blank')`);
-ok('Hilfe öffnet im Programm', p && await bis(() => /immocal\.org\/hilfe/.test(p.url())), p?.url());
-await p?.evaluate(() => window.close()).catch(() => {}); await bis(() => ctx.pages().length === 1);
-const browserVorher = Number(ps('@(Get-Process msedge,chrome,firefox -ErrorAction SilentlyContinue).Count'));
-p = await neues(`window.open('https://example.com/','_blank')`);
-ok('Fremde Seite öffnet nicht im Programm', !p, p?.url());
-ok('Fremde Seite öffnet im Standardbrowser', await bis(() => Number(ps('@(Get-Process msedge,chrome,firefox -ErrorAction SilentlyContinue).Count')) > browserVorher));
-
-// Download
-const [dl] = await Promise.all([seite.waitForEvent('download', { timeout: 15000 }).catch(() => null), klick(`{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['a;b'],{type:'text/csv'}));a.download='immocal-test.csv';document.body.append(a);a.click()}`)]);
-ok('Dateien lassen sich herunterladen', dl?.suggestedFilename() === 'immocal-test.csv');
+ok('Seite kann ihr Fenster wieder schließen', await eins());
+p = await neues(`{const w=window.open('','_blank');setTimeout(()=>{w.location.href=URL.createObjectURL(new Blob(['Dokument'],{type:'text/plain'}))},300);window.__w=w}`, x => x.url.startsWith('blob:https://immocal.org/'));
+ok('Dokument öffnet im eigenen Fenster', !!p);
+await seite.evaluate(() => window.__w.close()); await eins();
+p = await neues(`window.__w=window.open('hilfe.html','_blank')`, x => /^https:\/\/immocal\.org\/hilfe/.test(x.url));
+ok('Hilfe öffnet im Programm', !!p);
+await seite.evaluate(() => window.__w.close()); await eins();
 
 // Fremde Seite im Hauptfenster: Zurück-Leiste
 await seite.goto('https://example.com/'); await warte(1500); bild('4-fremde-seite');
 await seite.goto('https://immocal.org/'); await warte(2500);
+
+const browserVorher = Number(ps('@(Get-Process msedge,chrome,firefox -ErrorAction SilentlyContinue).Count'));
+await klick(`window.open('https://example.com/','_blank')`);
+ok('Fremde Seite öffnet im Standardbrowser', await bis(() => Number(ps('@(Get-Process msedge,chrome,firefox -ErrorAction SilentlyContinue).Count')) > browserVorher));
+ok('Fremde Seite öffnet nicht im Programm', (await fenster()).length === 1);
+await warte(1500); ps('Stop-Process -Name msedge,chrome,firefox -Force -ErrorAction SilentlyContinue');
+
+// Download
+const [dl] = await Promise.all([seite.waitForEvent('download', { timeout: 15000 }).catch(() => null), klick(`{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['a;b'],{type:'text/csv'}));a.download='immocal-test.csv';document.body.append(a);a.click()}`)]);
+ok('Dateien lassen sich herunterladen', dl?.suggestedFilename() === 'immocal-test.csv');
 
 // Nur ein Programm gleichzeitig
 normalStarten(); await warte(4000);
@@ -96,10 +101,12 @@ ok('Zweiter Start öffnet kein zweites Programm', laeuft() === 1, String(laeuft(
 
 // Schließen: warnt bei laufender Arbeit, sonst sofort
 await klick(`addEventListener('beforeunload',window.__h=e=>{e.preventDefault();e.returnValue='x'})`);
-let gefragt = 0; seite.on('dialog', async d => { gefragt++; await d.dismiss(); });
-schliessen(); await warte(2500);
-ok('Warnt, wenn noch etwas läuft, und bleibt offen', gefragt === 1 && laeuft() === 1, `${gefragt}/${laeuft()}`);
-await seite.evaluate(() => removeEventListener('beforeunload', window.__h)).catch(e => ok('Seite nach „Bleiben“ noch da', false, e.message));
+schliessen(); await warte(3000); bild('5-schliessen-frage');
+const da = laeuft();
+ps(`$w = New-Object -ComObject WScript.Shell; $null = $w.AppActivate('ImmoCal schließen'); Start-Sleep -Milliseconds 500; $w.SendKeys('{ENTER}')`);
+await warte(1500); bild('6-geblieben');
+ok('Fragt nach, wenn noch etwas läuft, und bleibt offen', da === 1 && laeuft() === 1 && await seite.evaluate(() => location.href).catch(() => '') === 'https://immocal.org/');
+await seite.evaluate(() => removeEventListener('beforeunload', window.__h)).catch(e => ok('Seite nach „Nein“ noch da', false, e.message));
 await b.close().catch(() => {});
 schliessen();
 ok('Schließt sauber', await bis(() => laeuft() === 0, 15000));

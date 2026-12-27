@@ -23,8 +23,7 @@ namespace ImmoCal
         protected readonly WebView2 Web = new WebView2 { Dock = DockStyle.Fill };
         readonly Panel leiste = new Panel { Dock = DockStyle.Top, Visible = false, BackColor = Dunkel };
         readonly Label wo = new Label { Dock = DockStyle.Fill, ForeColor = Color.White, TextAlign = ContentAlignment.MiddleLeft };
-        bool darfSchliessen;
-        DateTime schliessenSeit;
+        bool darfSchliessen, fragtGerade;
 
         public Webfenster()
         {
@@ -80,20 +79,14 @@ namespace ImmoCal
             };
             c.NavigationCompleted += (s, e) =>
             {
-                if (schliessenSeit != default)
-                {
-                    // Die Seite wurde verlassen: jetzt wirklich zu. Sonst hat jemand „Bleiben“ gewählt.
-                    if (e.IsSuccess && c.Source == "about:blank") { darfSchliessen = true; Close(); }
-                    else schliessenSeit = default;
-                    return;
-                }
+                // Dunkel nur bis zum ersten Bild (kein weißes Aufblitzen), danach weiß wie im Browser
+                Web.DefaultBackgroundColor = Color.White;
                 Geladen(e);
             };
         }
 
         void TitelSetzen()
         {
-            if (schliessenSeit != default) return;
             var c = Web.CoreWebView2;
             var fremd = Adressen.Fremd(c.Source);
             if (fremd != null && fremd.EndsWith(".supabase.co")) fremd = null; // eigene Dokumentenablage
@@ -116,6 +109,7 @@ namespace ImmoCal
             try
             {
                 var f = new Webfenster { StartPosition = FormStartPosition.Manual };
+                f.Web.DefaultBackgroundColor = Color.White; // Dokumente und Druckansichten haben keinen eigenen Hintergrund
                 f.Bounds = Einpassen(new Rectangle(Left + LogicalToDeviceUnits(36), Top + LogicalToDeviceUnits(36),
                     LogicalToDeviceUnits(1000), LogicalToDeviceUnits(800)));
                 f.Show();
@@ -143,17 +137,35 @@ namespace ImmoCal
             return r;
         }
 
-        // Beim Schließen erst die Seite verlassen, damit sie vor laufender Arbeit warnen kann.
-        // Reagiert sie nicht, schließt der zweite Klick nach drei Sekunden trotzdem.
-        protected override void OnFormClosing(FormClosingEventArgs e)
+        // Vor dem Schließen die Seite fragen, ob noch Arbeit läuft (sie meldet das über „beforeunload“).
+        protected override async void OnFormClosing(FormClosingEventArgs e)
         {
             base.OnFormClosing(e);
-            if (e.Cancel || darfSchliessen || Web.CoreWebView2 == null || e.CloseReason != CloseReason.UserClosing) return;
-            if (schliessenSeit != default && DateTime.UtcNow - schliessenSeit > TimeSpan.FromSeconds(3)) return;
+            // Windows fährt herunter oder das Programm beendet sich selbst: nicht aufhalten
+            var vonHand = e.CloseReason == CloseReason.UserClosing || e.CloseReason == CloseReason.TaskManagerClosing;
+            if (e.Cancel || darfSchliessen || Web.CoreWebView2 == null || !vonHand) return;
             e.Cancel = true;
-            if (schliessenSeit != default) return;
-            schliessenSeit = DateTime.UtcNow;
-            Web.CoreWebView2.Navigate("about:blank");
+            if (fragtGerade) return;
+            fragtGerade = true;
+            try
+            {
+                if (await ArbeitLaeuft() && MessageBox.Show(this, "ImmoCal ist noch nicht fertig, zum Beispiel wird gerade ein Dokument gelesen oder gespeichert.\n\nTrotzdem schließen?",
+                        "ImmoCal schließen", MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
+                darfSchliessen = true;
+                if (!IsDisposed) Close();
+            }
+            finally { fragtGerade = false; }
+        }
+
+        async Task<bool> ArbeitLaeuft()
+        {
+            try
+            {
+                var frage = Web.CoreWebView2.ExecuteScriptAsync("(()=>{const e=new Event('beforeunload',{cancelable:true});dispatchEvent(e);return e.defaultPrevented})()");
+                // Antwortet die Seite nicht, soll sie das Schließen auch nicht verhindern.
+                return await Task.WhenAny(frage, Task.Delay(3000)) == frage && await frage == "true";
+            }
+            catch (Exception x) when (x is InvalidOperationException || x is System.Runtime.InteropServices.COMException) { return false; }
         }
     }
 
